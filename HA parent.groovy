@@ -392,28 +392,46 @@ def parse(String description) {
                 break
             
             case "climate":
-                def thermostat_mode = newState?.state
                 def current_temperature = newState?.attributes?.current_temperature
-                def maxHumidity = newState?.attributes?.max_humidity
-                def minHumidity = newState?.attributes?.min_humidity
-                def currentHumidity = newState?.attributes?.current_humidity
-                def targetHumidity = newState?.attributes?.humidity
                 def hvac_action = newState?.attributes?.hvac_action
-                def fan_mode = newState?.attributes?.fan_mode
                 def target_temperature = newState?.attributes?.temperature
-                //def target_temp_high = newState?.attributes?.target_temp_high
+                def fan_mode = newState?.attributes?.fan_mode
+                def thermostat_mode = newState?.state
+            	//def target_temp_high = newState?.attributes?.target_temp_high
                 //def target_temp_low = newState?.attributes?.target_temp_low
-                def supportedPmodes = []
-                supportedPmodes = newState?.attributes?.preset_modes?.indexed(1)
-                def currentPreset = newState?.attributes?.preset_mode
-                def hvac_modes = newState?.attributes?.hvac_modes
-                if (!hvac_modes) hvac_modes = ["heat"]	    
-                def supportedTmodes = JsonOutput.toJson(hvac_modes)
-                def fan_modes = newState?.attributes?.fan_modes
-                if (!fan_modes) fan_modes = ["on"]
-                def supportedFmodes = JsonOutput.toJson(fan_modes)
-                newVals = [thermostat_mode, current_temperature, hvac_action, fan_mode, target_temperature, supportedTmodes, supportedFmodes, supportedPmodes, currentPreset, maxHumidity, minHumidity, currentHumidity, targetHumidity]
+                switch (fan_mode)
+                {
+                    case "off":
+                        thermostat_mode = "off"
+                        break
+                    case "auto":
+                        break
+                    default:
+                    	fan_mode = "on"
+                }
+                switch (thermostat_mode)
+                {
+                    case "fan_only":
+                        fan_mode = "circulate"
+                        break
+                    case "heat_cool":
+                        thermostat_mode = "auto"
+                        break
+                    case "dry":
+                    case "auto":
+                       return
+                }
+                newVals[0] = thermostat_mode
+                newVals += [current_temperature, target_temperature, fan_mode, hvac_action]
                 mapping = translateDevices(domain, newVals, friendly, origin)
+                if (newVals[0] == "off") //remove updates not provided with the HA 'off' event json data
+                   {
+                   for(int i in (mapping.event.size - 1)..1) 
+                       {
+                       mapping.event.remove(i)
+                       }  
+                    }
+                if (mapping) updateChildDevice(mapping, entity, friendly) 
                 break
             
             case "scene":
